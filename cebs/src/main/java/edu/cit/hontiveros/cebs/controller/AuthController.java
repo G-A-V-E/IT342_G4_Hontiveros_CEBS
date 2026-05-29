@@ -1,34 +1,29 @@
 package edu.cit.hontiveros.cebs.controller;
 
+import edu.cit.hontiveros.cebs.dto.AuthRequest;
 import edu.cit.hontiveros.cebs.dto.AuthResponse;
-import edu.cit.hontiveros.cebs.dto.LoginRequest;
 import edu.cit.hontiveros.cebs.dto.RegisterRequest;
-import edu.cit.hontiveros.cebs.service.AuthService;
-import org.springframework.http.HttpStatus;
+import edu.cit.hontiveros.cebs.dto.ResponseDTO;
+import edu.cit.hontiveros.cebs.service.UserService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.validation.Valid;
-
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
-    private final AuthService authService;
-
-    public AuthController(AuthService authService) {
-        this.authService = authService;
-    }
+    private final UserService userService;
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        AuthResponse response = authService.register(request);
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    public ResponseEntity<ResponseDTO<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.ok(ResponseDTO.ok(userService.register(request)));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        AuthResponse response = authService.login(request);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<ResponseDTO<AuthResponse>> login(@Valid @RequestBody AuthRequest request) {
+        return ResponseEntity.ok(ResponseDTO.ok(userService.login(request)));
     }
 }

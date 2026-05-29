@@ -5,9 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class CebsApplication {
-
-	public static void main(String[] args) {
-		SpringApplication.run(CebsApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(CebsApplication.class, args);
+    }
 }

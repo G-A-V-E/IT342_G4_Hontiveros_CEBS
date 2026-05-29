@@ -1,100 +1,47 @@
 package edu.cit.hontiveros.cebs.service;
 
-import edu.cit.hontiveros.cebs.config.JwtService;
+import edu.cit.hontiveros.cebs.config.JwtUtils;
+import edu.cit.hontiveros.cebs.dto.AuthRequest;
 import edu.cit.hontiveros.cebs.dto.AuthResponse;
-import edu.cit.hontiveros.cebs.dto.LoginRequest;
-import edu.cit.hontiveros.cebs.dto.RegisterRequest;
-import edu.cit.hontiveros.cebs.exception.ResourceAlreadyExistsException;
 import edu.cit.hontiveros.cebs.model.User;
 import edu.cit.hontiveros.cebs.repository.UserRepository;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor // ✅ Lombok: Injects all final fields automatically
 public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
-    private final AuthenticationManager authenticationManager;
+    private final JwtUtils jwtUtils;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, 
-                      JwtService jwtService, AuthenticationManager authenticationManager) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        this.authenticationManager = authenticationManager;
-    }
-
-    public AuthResponse register(RegisterRequest request) {
-        // Check if user already exists
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new ResourceAlreadyExistsException("Username already exists");
-        }
-
+    public AuthResponse register(AuthRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new ResourceAlreadyExistsException("Email already exists");
+            throw new RuntimeException("Email already registered");
         }
 
-        // Create new user
-        User user = new User(
-                request.getUsername(),
-                request.getEmail(),
-                passwordEncoder.encode(request.getPassword()),
-                request.getFirstName(),
-                request.getLastName()
-        );
+        User user = new User();
+        user.setEmail(request.getEmail());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole("student");
 
-        User savedUser = userRepository.save(user);
+        user = userRepository.save(user);
+        String token = jwtUtils.generateToken(user.getEmail());
 
-        // Generate JWT token
-        String token = jwtService.generateToken(savedUser.getUsername());
-
-        return new AuthResponse(
-                token,
-                savedUser.getUsername(),
-                savedUser.getEmail(),
-                savedUser.getFirstName(),
-                savedUser.getLastName(),
-                savedUser.getId()
-        );
+        return new AuthResponse(token, null);
     }
 
-    public AuthResponse login(LoginRequest request) {
-        try {
-            // Authenticate user
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.getUsernameOrEmail(),
-                            request.getPassword()
-                    )
-            );
+    public AuthResponse login(AuthRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
 
-            // Find user
-            User user = userRepository.findByUsernameOrEmail(request.getUsernameOrEmail(), request.getUsernameOrEmail())
-                    .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
-
-            // Generate JWT token
-            String token = jwtService.generateToken(user.getUsername());
-
-            return new AuthResponse(
-                    token,
-                    user.getUsername(),
-                    user.getEmail(),
-                    user.getFirstName(),
-                    user.getLastName(),
-                    user.getId()
-            );
-        } catch (Exception ex) {
-            throw new BadCredentialsException("Invalid username/email or password");
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new RuntimeException("Invalid credentials");
         }
-    }
 
-    public User getUserById(Long userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        String token = jwtUtils.generateToken(user.getEmail());
+        return new AuthResponse(token, null);
     }
 }
