@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { createEquipment, deleteEquipment, getAllEquipment, updateEquipment } from '../services/api';
 import Loader from '../components/Loader';
@@ -7,10 +7,23 @@ const initialForm = {
   name: '',
   description: '',
   quantityAvailable: 1,
-  category: { id: 1 }
+  status: 'available',
+  category: '',
+  imageUrl: '',
 };
 
-const ManageEquipment = () => {
+function normalizeEquipmentForm(equipment) {
+  return {
+    name: equipment?.name || '',
+    description: equipment?.description || '',
+    quantityAvailable: equipment?.quantityAvailable ?? 1,
+    status: equipment?.status || 'available',
+    category: equipment?.category || '',
+    imageUrl: equipment?.imageUrl || '',
+  };
+}
+
+export default function ManageEquipment() {
   const [equipment, setEquipment] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [editing, setEditing] = useState(null);
@@ -18,10 +31,10 @@ const ManageEquipment = () => {
 
   const fetchEquipment = async () => {
     try {
-      const res = await getAllEquipment();
-      setEquipment(res.data.data || []);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load equipment');
+      const response = await getAllEquipment();
+      setEquipment(response.data.data || []);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to load equipment');
     } finally {
       setLoading(false);
     }
@@ -31,8 +44,8 @@ const ManageEquipment = () => {
     fetchEquipment();
   }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
     try {
       if (editing) {
@@ -45,20 +58,15 @@ const ManageEquipment = () => {
 
       setForm(initialForm);
       setEditing(null);
-      fetchEquipment();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to save equipment');
+      await fetchEquipment();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to save equipment');
     }
   };
 
   const handleEdit = (item) => {
     setEditing(item);
-    setForm({
-      name: item.name || '',
-      description: item.description || '',
-      quantityAvailable: item.quantityAvailable ?? 1,
-      category: item.category || { id: 1 }
-    });
+    setForm(normalizeEquipmentForm(item));
   };
 
   const handleDelete = async (id) => {
@@ -67,14 +75,14 @@ const ManageEquipment = () => {
     try {
       await deleteEquipment(id);
       toast.success('Equipment deleted');
-      fetchEquipment();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to delete equipment');
+      await fetchEquipment();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to delete equipment');
     }
   };
 
   const totalAvailable = useMemo(
-    () => equipment.filter((item) => item.status === 'available').length,
+    () => equipment.filter((item) => String(item.status).toLowerCase() === 'available').length,
     [equipment]
   );
 
@@ -108,39 +116,94 @@ const ManageEquipment = () => {
 
           <form onSubmit={handleSubmit}>
             <div className="mb-3">
-              <label className="form-label">Name</label>
+              <label className="form-label" htmlFor="equipment-name">
+                Name
+              </label>
               <input
+                id="equipment-name"
                 className="form-control"
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
                 required
               />
             </div>
 
             <div className="mb-3">
-              <label className="form-label">Description</label>
+              <label className="form-label" htmlFor="equipment-description">
+                Description
+              </label>
               <textarea
+                id="equipment-description"
                 className="form-control"
                 rows="4"
                 value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+              />
+            </div>
+
+            <div className="row g-3">
+              <div className="col-12 col-md-6 mb-3">
+                <label className="form-label" htmlFor="equipment-quantity">
+                  Quantity available
+                </label>
+                <input
+                  id="equipment-quantity"
+                  type="number"
+                  min="0"
+                  className="form-control"
+                  value={form.quantityAvailable}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      quantityAvailable: Number.parseInt(event.target.value, 10) || 0,
+                    })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="col-12 col-md-6 mb-3">
+                <label className="form-label" htmlFor="equipment-status">
+                  Status
+                </label>
+                <select
+                  id="equipment-status"
+                  className="form-select"
+                  value={form.status}
+                  onChange={(event) => setForm({ ...form, status: event.target.value })}
+                  required
+                >
+                  <option value="available">available</option>
+                  <option value="unavailable">unavailable</option>
+                  <option value="maintenance">maintenance</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mb-3">
+              <label className="form-label" htmlFor="equipment-category">
+                Category
+              </label>
+              <input
+                id="equipment-category"
+                className="form-control"
+                value={form.category}
+                onChange={(event) => setForm({ ...form, category: event.target.value })}
+                placeholder="Laboratory, Audio, Sports..."
+                required
               />
             </div>
 
             <div className="mb-3">
-              <label className="form-label">Quantity available</label>
+              <label className="form-label" htmlFor="equipment-image-url">
+                Image URL
+              </label>
               <input
-                type="number"
-                min="1"
+                id="equipment-image-url"
                 className="form-control"
-                value={form.quantityAvailable}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    quantityAvailable: Number.parseInt(e.target.value, 10) || 1
-                  })
-                }
-                required
+                value={form.imageUrl}
+                onChange={(event) => setForm({ ...form, imageUrl: event.target.value })}
+                placeholder="https://..."
               />
             </div>
 
@@ -178,7 +241,8 @@ const ManageEquipment = () => {
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th>Quantity</th>
+                    <th>Category</th>
+                    <th>Qty</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -187,9 +251,10 @@ const ManageEquipment = () => {
                   {equipment.map((item) => (
                     <tr key={item.id}>
                       <td className="fw-bold">{item.name}</td>
+                      <td>{item.category}</td>
                       <td>{item.quantityAvailable}</td>
                       <td>
-                        <span className={`badge bg-${item.status === 'available' ? 'success' : 'danger'}`}>
+                        <span className={`badge bg-${String(item.status).toLowerCase() === 'available' ? 'success' : 'danger'}`}>
                           {item.status}
                         </span>
                       </td>
@@ -221,6 +286,4 @@ const ManageEquipment = () => {
       </div>
     </div>
   );
-};
-
-export default ManageEquipment;
+}

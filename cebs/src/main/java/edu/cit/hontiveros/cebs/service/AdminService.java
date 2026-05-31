@@ -5,10 +5,10 @@ import edu.cit.hontiveros.cebs.model.BorrowRequest;
 import edu.cit.hontiveros.cebs.model.User;
 import edu.cit.hontiveros.cebs.repository.BorrowRequestRepository;
 import edu.cit.hontiveros.cebs.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
@@ -17,7 +17,6 @@ public class AdminService {
     private final UserRepository userRepository;
     private final BorrowRequestRepository borrowRequestRepository;
 
-    // Get all users
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
@@ -25,23 +24,31 @@ public class AdminService {
     public User updateUserRole(UUID userId, String role) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
-        
-        // Optional: Validate role value
-        if (!List.of("user", "admin").contains(role.toLowerCase())) {
+
+        if (role == null || role.isBlank()) {
+            throw new IllegalArgumentException("Role is required");
+        }
+
+        String normalizedRole = role.trim().toLowerCase();
+        if (!List.of("user", "admin").contains(normalizedRole)) {
             throw new IllegalArgumentException("Invalid role. Allowed: user, admin");
         }
-        
-        user.setRole(role.toLowerCase());
+
+        user.setRole(normalizedRole);
         return userRepository.save(user);
     }
 
-    // Get all borrow requests
     public List<BorrowRequest> getAllRequests() {
         return borrowRequestRepository.findAll();
     }
 
     public List<BorrowRequest> getRequestsByStatus(String status) {
-        // We will add this method to BorrowRequestRepository below
-        return borrowRequestRepository.findByStatus(status);
+        if (status == null || status.isBlank()) {
+            return borrowRequestRepository.findAll();
+        }
+
+        return borrowRequestRepository.findAll().stream()
+                .filter(request -> request.getStatus() != null && request.getStatus().equalsIgnoreCase(status.trim()))
+                .toList();
     }
 }

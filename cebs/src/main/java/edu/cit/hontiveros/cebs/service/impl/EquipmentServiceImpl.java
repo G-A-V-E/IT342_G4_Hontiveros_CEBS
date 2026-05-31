@@ -1,73 +1,94 @@
 package edu.cit.hontiveros.cebs.service.impl;
 
-import edu.cit.hontiveros.cebs.exception.BadRequestException;
+import edu.cit.hontiveros.cebs.dto.EquipmentRequest;
+import edu.cit.hontiveros.cebs.dto.EquipmentResponse;
+import edu.cit.hontiveros.cebs.dto.PageResponse;
 import edu.cit.hontiveros.cebs.exception.ResourceNotFoundException;
 import edu.cit.hontiveros.cebs.model.Equipment;
 import edu.cit.hontiveros.cebs.repository.EquipmentRepository;
-import edu.cit.hontiveros.cebs.service.EquipmentService;
+import edu.cit.hontiveros.cebs.security.AuditLogService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class EquipmentServiceImpl implements EquipmentService {
-
+public class EquipmentServiceImpl {
     private final EquipmentRepository equipmentRepository;
+    private final AuditLogService auditLogService;
 
-    @Override
-    public List<Equipment> getAll() {
-        return equipmentRepository.findAll();
+    @Transactional(readOnly = true)
+    public PageResponse<EquipmentResponse> list(String search, Pageable pageable) {
+        Page<Equipment> page = (search != null && !search.isBlank())
+                ? equipmentRepository.findByNameContainingIgnoreCaseOrCategoryContainingIgnoreCase(search, search, pageable)
+                : equipmentRepository.findAll(pageable);
+
+        return PageResponse.of(page.map(this::toResponse));
     }
 
-    @Override
-    public List<Equipment> getAvailable() {
-        return equipmentRepository.findByStatus("available");
+    @Transactional(readOnly = true)
+    public EquipmentResponse getById(Long id) {
+        return toResponse(findEquipment(id));
     }
 
-    @Override
-    public Equipment getById(Long id) {
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public EquipmentResponse create(EquipmentRequest request, Authentication authentication) {
+        Equipment saved = equipmentRepository.save(Equipment.builder()
+                .name(request.name())
+                .description(request.description())
+                .quantityAvailable(request.quantityAvailable())
+                .status(request.status())
+                .category(request.category())
+                .imageUrl(request.imageUrl())
+                .build());
+
+        auditLogService.log(authentication, "CREATE", "Equipment", String.valueOf(saved.getId()), "SUCCESS", "Created equipment");
+        return toResponse(saved);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public EquipmentResponse update(Long id, EquipmentRequest request, Authentication authentication) {
+        Equipment equipment = findEquipment(id);
+        equipment.setName(request.name());
+        equipment.setDescription(request.description());
+        equipment.setQuantityAvailable(request.quantityAvailable());
+        equipment.setStatus(request.status());
+        equipment.setCategory(request.category());
+        equipment.setImageUrl(request.imageUrl());
+
+        Equipment saved = equipmentRepository.save(equipment);
+        auditLogService.log(authentication, "UPDATE", "Equipment", String.valueOf(saved.getId()), "SUCCESS", "Updated equipment");
+        return toResponse(saved);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public void delete(Long id, Authentication authentication) {
+        Equipment equipment = findEquipment(id);
+        equipmentRepository.delete(equipment);
+        auditLogService.log(authentication, "DELETE", "Equipment", String.valueOf(id), "SUCCESS", "Deleted equipment");
+    }
+
+    private Equipment findEquipment(Long id) {
         return equipmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found"));
     }
 
-    @Override
-    @Transactional
-    public Equipment create(Equipment equipment) {
-        validateQuantity(equipment.getQuantityAvailable());
-        updateStatus(equipment);
-        return equipmentRepository.save(equipment);
-    }
-
-    @Override
-    @Transactional
-    public Equipment update(Long id, Equipment equipment) {
-        Equipment existing = getById(id);
-        validateQuantity(equipment.getQuantityAvailable());
-        
-        existing.setName(equipment.getName());
-        existing.setDescription(equipment.getDescription());
-        existing.setQuantityAvailable(equipment.getQuantityAvailable());
-        existing.setCategory(equipment.getCategory());
-        updateStatus(existing);
-        return equipmentRepository.save(existing);
-    }
-
-    @Override
-    @Transactional
-    public void delete(Long id) {
-        Equipment eq = getById(id);
-        equipmentRepository.delete(eq);
-    }
-
-    private void validateQuantity(Integer quantity) {
-        if (quantity == null || quantity < 0) {
-            throw new BadRequestException("Quantity must be 0 or more");
-        }
-    }
-
-    private void updateStatus(Equipment equipment) {
-        equipment.setStatus(equipment.getQuantityAvailable() > 0 ? "available" : "unavailable");
+    private EquipmentResponse toResponse(Equipment equipment) {
+        return new EquipmentResponse(
+                equipment.getId(),
+                equipment.getName(),
+                equipment.getDescription(),
+                equipment.getQuantityAvailable(),
+                equipment.getStatus(),
+                equipment.getCategory(),
+                equipment.getImageUrl()
+        );
     }
 }

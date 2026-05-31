@@ -1,17 +1,31 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const NavBar = () => {
-  const { user, logout } = useAuth();
+function normalizeRole(role) {
+  if (!role) return '';
+  return String(role).replace(/^ROLE_/, '').toUpperCase();
+}
+
+export default function NavBar() {
+  const navigate = useNavigate();
+  const { authReady, isAuthenticated, user, isAdmin, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const linkClass = ({ isActive }) =>
+    `nav-link fw-semibold text-uppercase border border-2 border-dark me-2 mb-2 ${
+      isActive ? 'active bg-warning text-dark' : 'bg-light text-dark'
+    }`;
 
   return (
-    <nav className="navbar navbar-expand-lg sticky-top">
-      <div className="container py-1">
-        <Link className="navbar-brand d-flex align-items-center gap-2" to="/">
-          <span className="brand-badge">CEBS</span>
-          <span className="d-none d-sm-inline">Campus Equipment Borrowing System</span>
-        </Link>
+    <nav className="navbar navbar-expand-lg navbar-dark bg-dark border-bottom border-4 border-black shadow-sm">
+      <div className="container-fluid">
+        <NavLink className="navbar-brand fw-bold text-uppercase" to="/">
+          CEBS
+        </NavLink>
 
         <button
           className="navbar-toggler"
@@ -26,64 +40,60 @@ const NavBar = () => {
         </button>
 
         <div className="collapse navbar-collapse" id="cebsNavbar">
-          <ul className="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
-            <li className="nav-item">
-              <Link className="nav-link px-lg-3" to="/">Home</Link>
-            </li>
-            <li className="nav-item">
-              <Link className="nav-link px-lg-3" to="/equipment">Equipment</Link>
-            </li>
-            {user && (
-              <li className="nav-item">
-                <Link className="nav-link px-lg-3" to="/my-requests">My Requests</Link>
-              </li>
-            )}
-            {user?.role === 'admin' && (
-              <li className="nav-item dropdown">
-                <button
-                  className="nav-link dropdown-toggle btn btn-link px-lg-3"
-                  data-bs-toggle="dropdown"
-                  aria-expanded="false"
-                  type="button"
-                >
-                  Admin
-                </button>
-                <ul className="dropdown-menu">
-                  <li><Link className="dropdown-item" to="/admin/dashboard">Dashboard</Link></li>
-                  <li><Link className="dropdown-item" to="/admin/users">Manage Users</Link></li>
-                  <li><Link className="dropdown-item" to="/admin/equipment">Manage Equipment</Link></li>
-                  <li><Link className="dropdown-item" to="/admin/requests">Manage Requests</Link></li>
-                </ul>
-              </li>
-            )}
-          </ul>
-
-          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
-            {user ? (
+          <div className="navbar-nav me-auto mt-3 mt-lg-0">
+            {!authReady ? (
+              <span className="navbar-text text-warning fw-semibold text-uppercase">Loading auth...</span>
+            ) : (
               <>
-                <div className="d-flex align-items-center gap-2 me-lg-2">
-                  <span className="brand-badge">{user.role}</span>
-                  <span className="fw-bold">Hi, {user.firstName}</span>
-                </div>
-                <button className="btn btn-light" onClick={logout} type="button">
+                {isAuthenticated && normalizeRole(user?.role) === 'USER' && (
+                  <NavLink to="/my-requests" className={linkClass}>
+                    My Requests
+                  </NavLink>
+                )}
+
+                {isAuthenticated && isAdmin && (
+                  <>
+                    <NavLink to="/manage-equipment" className={linkClass}>
+                      Equipment
+                    </NavLink>
+                    <NavLink to="/manage-requests" className={linkClass}>
+                      Requests
+                    </NavLink>
+                    <NavLink to="/manage-users" className={linkClass}>
+                      Users
+                    </NavLink>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="d-flex flex-column flex-lg-row align-items-lg-center gap-2">
+            {authReady && isAuthenticated ? (
+              <>
+                <span className="badge text-bg-warning text-uppercase border border-2 border-dark">
+                  {normalizeRole(user?.role) || 'USER'}
+                </span>
+                <span className="text-white small text-uppercase">{user?.firstName || user?.email || 'Signed In'}</span>
+                <button type="button" className="btn btn-outline-warning text-uppercase fw-semibold" onClick={handleLogout}>
                   Logout
                 </button>
               </>
-            ) : (
+            ) : authReady ? (
               <>
-                <Link className="btn btn-light" to="/login">
+                <NavLink to="/login" className="btn btn-outline-light text-uppercase fw-semibold">
                   Login
-                </Link>
-                <Link className="btn btn-primary" to="/register">
-                  Create Account
-                </Link>
+                </NavLink>
+                <NavLink to="/register" className="btn btn-warning text-uppercase fw-semibold">
+                  Register
+                </NavLink>
               </>
+            ) : (
+              <span className="text-white small text-uppercase">Please wait</span>
             )}
           </div>
         </div>
       </div>
     </nav>
   );
-};
-
-export default NavBar;
+}

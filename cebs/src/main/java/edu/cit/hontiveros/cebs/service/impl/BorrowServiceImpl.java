@@ -1,7 +1,11 @@
 package edu.cit.hontiveros.cebs.service.impl;
 
-import edu.cit.hontiveros.cebs.dto.BorrowRequestDTO;
-import edu.cit.hontiveros.cebs.exception.BadRequestException;
+import edu.cit.hontiveros.cebs.dto.BorrowRequestCreateRequest;
+import edu.cit.hontiveros.cebs.dto.BorrowRequestResponse;
+import edu.cit.hontiveros.cebs.dto.BorrowRequestStatusUpdateRequest;
+import edu.cit.hontiveros.cebs.dto.EquipmentResponse;
+import edu.cit.hontiveros.cebs.dto.PageResponse;
+import edu.cit.hontiveros.cebs.dto.UserSummaryResponse;
 import edu.cit.hontiveros.cebs.exception.ResourceNotFoundException;
 import edu.cit.hontiveros.cebs.model.BorrowRequest;
 import edu.cit.hontiveros.cebs.model.Equipment;
@@ -9,123 +13,144 @@ import edu.cit.hontiveros.cebs.model.User;
 import edu.cit.hontiveros.cebs.repository.BorrowRequestRepository;
 import edu.cit.hontiveros.cebs.repository.EquipmentRepository;
 import edu.cit.hontiveros.cebs.repository.UserRepository;
-import edu.cit.hontiveros.cebs.service.BorrowService;
+import edu.cit.hontiveros.cebs.security.AuditLogService;
+import edu.cit.hontiveros.cebs.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDate;
-import java.util.List;
+
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-public class BorrowServiceImpl implements BorrowService {
+public class BorrowServiceImpl {
+    private final BorrowRequestRepository borrowRequestRepository;
+    private final EquipmentRepository equipmentRepository;
+    private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
 
-    private final BorrowRequestRepository borrowRepo;
-    private final UserRepository userRepo;
-    private final EquipmentRepository equipmentRepo;
+    @Transactional(readOnly = true)
+    public PageResponse<BorrowRequestResponse> list(Authentication authentication, String status, Pageable pageable) {
+        boolean admin = SecurityUtils.hasRole(authentication, "ADMIN");
+        Page<BorrowRequest> page;
 
-    @Override
+        if (admin) {
+            page = status != null && !status.isBlank()
+                    ? borrowRequestRepository.findByStatusIgnoreCase(status, pageable)
+                    : borrowRequestRepository.findAll(pageable);
+        } else {
+            UUID userId = currentUserId(authentication);
+            page = borrowRequestRepository.findByUser_Id(userId, pageable);
+        }
+
+        return PageResponse.of(page.map(this::toResponse));
+    }
+
+    @Transactional(readOnly = true)
+    public BorrowRequestResponse getById(Long id, Authentication authentication) {
+        BorrowRequest request = findBorrowRequest(id);
+        assertCanAccess(authentication, request);
+        return toResponse(request);
+    }
+
     @Transactional
-    public BorrowRequest create(BorrowRequestDTO dto) {
-        User user = userRepo.findById(dto.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        Equipment equipment = equipmentRepo.findById(dto.getEquipmentId())
+    public BorrowRequestResponse create(BorrowRequestCreateRequest request, Authentication authentication) {
+        User user = currentUser(authentication);
+        Equipment equipment = equipmentRepository.findById(request.equipmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found"));
 
-        if (!"available".equals(equipment.getStatus())) {
-            throw new BadRequestException("Equipment is not available for borrowing");
-        }
+        BorrowRequest borrowRequest = BorrowRequest.builder()
+                .user(user)
+                .equipment(equipment)
+                .requestDate(request.requestDate())
+                .returnDate(request.returnDate())
+                .purpose(request.purpose())
+                .status("PENDING")
+                .build();
 
-        LocalDate reqDate = LocalDate.parse(dto.getRequestDate());
-        LocalDate retDate = LocalDate.parse(dto.getReturnDate());
-
-        if (retDate.isBefore(reqDate)) {
-            throw new BadRequestException("Return date cannot be before request date");
-        }
-
-        boolean hasActive = borrowRepo.existsByUserIdAndEquipmentIdAndStatusIn(
-                user.getId(), equipment.getId(), List.of("pending", "approved"));
-        if (hasActive) {
-            throw new BadRequestException("You already have an active request for this item");
-        }
-
-        BorrowRequest req = new BorrowRequest();
-        req.setUser(user);
-        req.setEquipment(equipment);
-        req.setRequestDate(reqDate);
-        req.setReturnDate(retDate);
-        req.setPurpose(dto.getPurpose());
-        req.setStatus("pending");
-
-        return borrowRepo.save(req);
+        BorrowRequest saved = borrowRequestRepository.save(borrowRequest);
+        auditLogService.log(authentication, "CREATE", "BorrowRequest", String.valueOf(saved.getId()), "SUCCESS", "Created borrow request");
+        return toResponse(saved);
     }
 
-    // ✅ FIX: Changed UUID → Long (matches User ID type)
-    @Override
-    public List<BorrowRequest> getMyRequests(UUID userId) {
-        return borrowRepo.findByUserId(userId);
-    }
-
-    @Override
-    public List<BorrowRequest> getAllRequests() {
-        return borrowRepo.findAll();
-    }
-
-    @Override
     @Transactional
-    public BorrowRequest approve(Long requestId) {
-        BorrowRequest req = borrowRepo.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
-
-        if (!"pending".equals(req.getStatus())) {
-            throw new BadRequestException("Only pending requests can be approved");
+    public BorrowRequestResponse updateStatus(Long id, BorrowRequestStatusUpdateRequest request, Authentication authentication) {
+        if (!SecurityUtils.hasRole(authentication, "ADMIN")) {
+            throw new AccessDeniedException("Only administrators can update borrow request status");
         }
 
-        Equipment eq = req.getEquipment();
-        if (eq.getQuantityAvailable() < 1) {
-            throw new BadRequestException("No stock left to approve");
-        }
-
-        eq.setQuantityAvailable(eq.getQuantityAvailable() - 1);
-        eq.setStatus(eq.getQuantityAvailable() > 0 ? "available" : "unavailable");
-        equipmentRepo.save(eq);
-
-        req.setStatus("approved");
-        return borrowRepo.save(req);
+        BorrowRequest borrowRequest = findBorrowRequest(id);
+        borrowRequest.setStatus(request.status());
+        BorrowRequest saved = borrowRequestRepository.save(borrowRequest);
+        auditLogService.log(authentication, "UPDATE", "BorrowRequest", String.valueOf(saved.getId()), "SUCCESS", "Updated status to " + request.status());
+        return toResponse(saved);
     }
 
-    @Override
     @Transactional
-    public BorrowRequest reject(Long requestId) {
-        BorrowRequest req = borrowRepo.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
-
-        if (!"pending".equals(req.getStatus())) {
-            throw new BadRequestException("Only pending requests can be rejected");
-        }
-
-        req.setStatus("rejected");
-        return borrowRepo.save(req);
+    public void cancel(Long id, Authentication authentication) {
+        BorrowRequest borrowRequest = findBorrowRequest(id);
+        assertCanAccess(authentication, borrowRequest);
+        borrowRequestRepository.delete(borrowRequest);
+        auditLogService.log(authentication, "DELETE", "BorrowRequest", String.valueOf(id), "SUCCESS", "Cancelled borrow request");
     }
 
-    @Override
-    @Transactional
-    public BorrowRequest returnItem(Long requestId) {
-        BorrowRequest req = borrowRepo.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
+    private BorrowRequest findBorrowRequest(Long id) {
+        return borrowRequestRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Borrow request not found"));
+    }
 
-        if (!"approved".equals(req.getStatus())) {
-            throw new BadRequestException("Only approved items can be returned");
+    private void assertCanAccess(Authentication authentication, BorrowRequest borrowRequest) {
+        if (SecurityUtils.hasRole(authentication, "ADMIN")) {
+            return;
         }
 
-        Equipment eq = req.getEquipment();
-        eq.setQuantityAvailable(eq.getQuantityAvailable() + 1);
-        eq.setStatus("available");
-        equipmentRepo.save(eq);
+        UUID currentUserId = currentUserId(authentication);
+        if (!borrowRequest.getUser().getId().equals(currentUserId)) {
+            throw new AccessDeniedException("You do not have permission to access this borrow request");
+        }
+    }
 
-        req.setStatus("returned");
-        return borrowRepo.save(req);
+    private UUID currentUserId(Authentication authentication) {
+        return currentUser(authentication).getId();
+    }
+
+    private User currentUser(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
+    }
+
+    private BorrowRequestResponse toResponse(BorrowRequest request) {
+        return new BorrowRequestResponse(
+                request.getId(),
+                new UserSummaryResponse(
+                        request.getUser().getId(),
+                        request.getUser().getEmail(),
+                        request.getUser().getFirstName(),
+                        request.getUser().getLastName(),
+                        request.getUser().getRole()
+                ),
+                new EquipmentResponse(
+                        request.getEquipment().getId(),
+                        request.getEquipment().getName(),
+                        request.getEquipment().getDescription(),
+                        request.getEquipment().getQuantityAvailable(),
+                        request.getEquipment().getStatus(),
+                        request.getEquipment().getCategory(),
+                        request.getEquipment().getImageUrl()
+                ),
+                request.getRequestDate(),
+                request.getReturnDate(),
+                request.getPurpose(),
+                request.getStatus()
+        );
     }
 }

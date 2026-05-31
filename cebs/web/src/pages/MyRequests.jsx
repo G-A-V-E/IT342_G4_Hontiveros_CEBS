@@ -1,10 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { getMyRequests, returnItem } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Loader from '../components/Loader';
 
-const MyRequests = () => {
+function normalizeStatus(status) {
+  return String(status || '').toLowerCase();
+}
+
+export default function MyRequests() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
@@ -13,10 +17,10 @@ const MyRequests = () => {
     if (!user?.id) return;
 
     try {
-      const res = await getMyRequests(user.id);
-      setRequests(res.data.data || []);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load requests');
+      const response = await getMyRequests();
+      setRequests(response.data.data || []);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to load requests');
     } finally {
       setLoading(false);
     }
@@ -29,8 +33,9 @@ const MyRequests = () => {
   const summary = useMemo(() => {
     const counts = { total: 0, pending: 0, approved: 0, returned: 0, rejected: 0 };
     requests.forEach((request) => {
+      const status = normalizeStatus(request.status);
       counts.total += 1;
-      if (counts[request.status] !== undefined) counts[request.status] += 1;
+      if (counts[status] !== undefined) counts[status] += 1;
     });
     return counts;
   }, [requests]);
@@ -40,8 +45,8 @@ const MyRequests = () => {
       await returnItem(id);
       toast.success('Item returned successfully');
       fetchRequests();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to mark item as returned');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to mark item as returned');
     }
   };
 
@@ -86,12 +91,13 @@ const MyRequests = () => {
             </thead>
             <tbody>
               {requests.map((req) => {
+                const status = normalizeStatus(req.status);
                 const statusTone =
-                  req.status === 'approved'
+                  status === 'approved'
                     ? 'success'
-                    : req.status === 'pending'
+                    : status === 'pending'
                       ? 'warning'
-                      : req.status === 'returned'
+                      : status === 'returned'
                         ? 'info'
                         : 'danger';
 
@@ -101,10 +107,10 @@ const MyRequests = () => {
                     <td>{req.requestDate}</td>
                     <td>{req.returnDate}</td>
                     <td>
-                      <span className={`badge bg-${statusTone}`}>{req.status}</span>
+                      <span className={`badge bg-${statusTone}`}>{String(req.status || '').toUpperCase()}</span>
                     </td>
                     <td>
-                      {req.status === 'approved' ? (
+                      {status === 'approved' ? (
                         <button className="btn btn-primary btn-sm" onClick={() => handleReturn(req.id)} type="button">
                           Return item
                         </button>
@@ -121,6 +127,4 @@ const MyRequests = () => {
       )}
     </div>
   );
-};
-
-export default MyRequests;
+}

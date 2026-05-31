@@ -1,20 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { getAllEquipment } from '../services/api';
 import Loader from '../components/Loader';
 
-const EquipmentList = () => {
+function isAvailableStatus(status) {
+  return String(status || '').toLowerCase() === 'available';
+}
+
+function normalizeCategory(category) {
+  if (!category) return 'No Category';
+  if (typeof category === 'string') return category;
+  return category.name || category.label || 'No Category';
+}
+
+export default function EquipmentList() {
   const [equipment, setEquipment] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchEquipment = async () => {
       try {
-        const res = await getAllEquipment();
-        setEquipment(res.data.data || []);
-      } catch (err) {
-        const errorMsg = err.response?.data?.message || err.message || 'Server Error';
+        const response = await getAllEquipment();
+        setEquipment(response.data.data || []);
+      } catch (error) {
+        const errorMsg = error.response?.data?.message || error.message || 'Server Error';
         toast.error(`Unable to load equipment: ${errorMsg}`);
       } finally {
         setLoading(false);
@@ -25,7 +35,7 @@ const EquipmentList = () => {
   }, []);
 
   const availableCount = useMemo(
-    () => equipment.filter((item) => item.status === 'available').length,
+    () => equipment.filter((item) => isAvailableStatus(item.status)).length,
     [equipment]
   );
 
@@ -59,7 +69,7 @@ const EquipmentList = () => {
       ) : (
         <div className="row g-4">
           {equipment.map((item) => {
-            const isAvailable = item.status === 'available';
+            const isAvailable = isAvailableStatus(item.status);
 
             return (
               <div key={item.id} className="col-12 col-md-6 col-xl-4">
@@ -68,10 +78,10 @@ const EquipmentList = () => {
                     <div className="d-flex align-items-start justify-content-between gap-3 mb-3">
                       <div className="me-2">
                         <h2 className="h5 card-title mb-1">{item.name}</h2>
-                        <p className="card-subtitle mb-0">{item.category?.name || 'No Category'}</p>
+                        <p className="card-subtitle mb-0">{normalizeCategory(item.category)}</p>
                       </div>
                       <span className={`badge bg-${isAvailable ? 'success' : 'danger'}`}>
-                        {item.status}
+                        {String(item.status || 'unknown').toUpperCase()}
                       </span>
                     </div>
 
@@ -80,9 +90,7 @@ const EquipmentList = () => {
                     </p>
 
                     <div className="d-flex flex-wrap gap-2 mb-3">
-                      <span className="brand-badge">
-                        {item.quantityAvailable} available
-                      </span>
+                      <span className="brand-badge">{item.quantityAvailable} available</span>
                       <span className="brand-badge">
                         {isAvailable ? 'Ready to borrow' : 'Currently unavailable'}
                       </span>
@@ -100,6 +108,4 @@ const EquipmentList = () => {
       )}
     </div>
   );
-};
-
-export default EquipmentList;
+}

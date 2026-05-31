@@ -1,14 +1,13 @@
 package edu.cit.hontiveros.cebs.repository;
 
 import edu.cit.hontiveros.cebs.model.BorrowRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import java.util.List;
+
 import java.util.UUID;
 
 public interface BorrowRequestRepository extends JpaRepository<BorrowRequest, Long> {
-
-    // ✅ ADD THIS LINE — exactly as written
-    boolean existsByUserIdAndEquipmentIdAndStatusIn(UUID userId, Long equipmentId, List<String> statuses);
-    List<BorrowRequest> findByUserId(UUID userId);
-    List<BorrowRequest> findByStatus(String status);
+    Page<BorrowRequest> findByUser_Id(UUID userId, Pageable pageable);
+    Page<BorrowRequest> findByStatusIgnoreCase(String status, Pageable pageable);
 }

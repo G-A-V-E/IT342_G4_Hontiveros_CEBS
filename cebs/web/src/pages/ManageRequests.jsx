@@ -1,18 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { approveRequest, getAllRequests, rejectRequest } from '../services/api';
 import Loader from '../components/Loader';
 
-const ManageRequests = () => {
+function normalizeStatus(status) {
+  return String(status || '').toLowerCase();
+}
+
+export default function ManageRequests() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const fetchRequests = async () => {
     try {
-      const res = await getAllRequests();
-      setRequests(res.data.data || []);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load requests');
+      const response = await getAllRequests();
+      setRequests(response.data.data || []);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to load requests');
     } finally {
       setLoading(false);
     }
@@ -25,8 +29,9 @@ const ManageRequests = () => {
   const statusSummary = useMemo(() => {
     const summary = { total: 0, pending: 0, approved: 0, rejected: 0, returned: 0 };
     requests.forEach((request) => {
+      const status = normalizeStatus(request.status);
       summary.total += 1;
-      if (summary[request.status] !== undefined) summary[request.status] += 1;
+      if (summary[status] !== undefined) summary[status] += 1;
     });
     return summary;
   }, [requests]);
@@ -36,8 +41,8 @@ const ManageRequests = () => {
       await approveRequest(id);
       toast.success('Request approved');
       fetchRequests();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to approve request');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to approve request');
     }
   };
 
@@ -46,8 +51,8 @@ const ManageRequests = () => {
       await rejectRequest(id);
       toast.success('Request rejected');
       fetchRequests();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to reject request');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to reject request');
     }
   };
 
@@ -91,12 +96,13 @@ const ManageRequests = () => {
             </thead>
             <tbody>
               {requests.map((req) => {
+                const status = normalizeStatus(req.status);
                 const statusTone =
-                  req.status === 'approved'
+                  status === 'approved'
                     ? 'success'
-                    : req.status === 'pending'
+                    : status === 'pending'
                       ? 'warning'
-                      : req.status === 'returned'
+                      : status === 'returned'
                         ? 'info'
                         : 'danger';
 
@@ -113,10 +119,10 @@ const ManageRequests = () => {
                       {req.purpose}
                     </td>
                     <td>
-                      <span className={`badge bg-${statusTone}`}>{req.status}</span>
+                      <span className={`badge bg-${statusTone}`}>{String(req.status || '').toUpperCase()}</span>
                     </td>
                     <td>
-                      {req.status === 'pending' ? (
+                      {status === 'pending' ? (
                         <div className="d-flex gap-2 flex-wrap">
                           <button
                             className="btn btn-sm btn-primary"
@@ -146,6 +152,4 @@ const ManageRequests = () => {
       )}
     </div>
   );
-};
-
-export default ManageRequests;
+}
