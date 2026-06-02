@@ -2,7 +2,9 @@ package edu.cit.hontiveros.cebs.service.impl;
 
 import edu.cit.hontiveros.cebs.exception.BadRequestException;
 import edu.cit.hontiveros.cebs.exception.ResourceNotFoundException;
+import edu.cit.hontiveros.cebs.model.Category;
 import edu.cit.hontiveros.cebs.model.Equipment;
+import edu.cit.hontiveros.cebs.repository.CategoryRepository;
 import edu.cit.hontiveros.cebs.repository.EquipmentRepository;
 import edu.cit.hontiveros.cebs.service.EquipmentService;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +17,7 @@ import java.util.List;
 public class EquipmentServiceImpl implements EquipmentService {
 
     private final EquipmentRepository equipmentRepository;
+    private final CategoryRepository categoryRepository;
 
     @Override
     public List<Equipment> getAll() {
@@ -36,6 +39,7 @@ public class EquipmentServiceImpl implements EquipmentService {
     @Transactional
     public Equipment create(Equipment equipment) {
         validateQuantity(equipment.getQuantityAvailable());
+        validateCategory(equipment.getCategory());
         updateStatus(equipment);
         return equipmentRepository.save(equipment);
     }
@@ -45,6 +49,7 @@ public class EquipmentServiceImpl implements EquipmentService {
     public Equipment update(Long id, Equipment equipment) {
         Equipment existing = getById(id);
         validateQuantity(equipment.getQuantityAvailable());
+        validateCategory(equipment.getCategory());
         
         existing.setName(equipment.getName());
         existing.setDescription(equipment.getDescription());
@@ -64,6 +69,15 @@ public class EquipmentServiceImpl implements EquipmentService {
     private void validateQuantity(Integer quantity) {
         if (quantity == null || quantity < 0) {
             throw new BadRequestException("Quantity must be 0 or more");
+        }
+    }
+
+    private void validateCategory(Category category) {
+        if (category == null || category.getId() == null) {
+            throw new BadRequestException("Category is required");
+        }
+        if (!categoryRepository.existsById(category.getId())) {
+            throw new BadRequestException("Category with id " + category.getId() + " does not exist");
         }
     }
 

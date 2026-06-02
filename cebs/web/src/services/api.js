@@ -39,8 +39,8 @@ api.interceptors.request.use(
 // --- User/Auth Endpoints ---
 export const login = (credentials) => api.post('/auth/login', credentials);
 export const register = (userData) => api.post('/auth/register', userData);
-export const getAllUsers = () => api.get('/users');
-export const updateUserRole = (userId, role) => api.put(`/users/${userId}/role`, { role });
+export const getAllUsers = () => api.get('/admin/users');
+export const updateUserRole = (userId, role) => api.put(`/admin/users/${userId}/role`, null, { params: { role } });
 
 // --- Equipment Endpoints ---
 export const getAllEquipment = () => api.get('/equipment');
@@ -50,12 +50,12 @@ export const updateEquipment = (id, equipmentData) => api.put(`/equipment/${id}`
 export const deleteEquipment = (id) => api.delete(`/equipment/${id}`);
 
 // --- Request Endpoints ---
-export const createBorrowRequest = (requestData) => api.post('/requests', requestData);
-export const getMyRequests = (userId) => api.get(`/requests/user/${userId}`);
-export const getAllRequests = () => api.get('/requests'); // For admin
-export const approveRequest = (requestId) => api.put(`/requests/${requestId}/approve`);
-export const rejectRequest = (requestId) => api.put(`/requests/${requestId}/reject`);
-export const returnItem = (requestId) => api.put(`/requests/${requestId}/return`);
+export const createBorrowRequest = (requestData) => api.post('/borrow', requestData);
+export const getMyRequests = (userId) => api.get(`/borrow/user/${userId}`);
+export const getAllRequests = () => api.get('/borrow'); // For admin
+export const approveRequest = (requestId) => api.put(`/borrow/${requestId}/approve`);
+export const rejectRequest = (requestId) => api.put(`/borrow/${requestId}/reject`);
+export const returnItem = (requestId) => api.put(`/borrow/${requestId}/return`);
 
 // Add other API functions as needed
 

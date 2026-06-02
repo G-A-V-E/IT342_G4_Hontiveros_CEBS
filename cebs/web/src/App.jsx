@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/NavBar';
 import PrivateRoute from './components/PrivateRoute';
 import Home from './pages/Home';
@@ -20,12 +20,35 @@ function App() {
         <Navbar />
         <main className="main-content">
           <Routes>
-            <Route path="/" element={<Home />} />
+            {/* Public routes - accessible without login */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/equipment" element={<EquipmentList />} />
-            <Route path="/equipment/:id" element={<EquipmentDetail />} />
 
+            {/* Protected routes - require login */}
+            <Route
+              path="/"
+              element={
+                <PrivateRoute>
+                  <Home />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/equipment"
+              element={
+                <PrivateRoute>
+                  <EquipmentList />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/equipment/:id"
+              element={
+                <PrivateRoute>
+                  <EquipmentDetail />
+                </PrivateRoute>
+              }
+            />
             <Route
               path="/my-requests"
               element={
@@ -67,6 +90,9 @@ function App() {
                 </PrivateRoute>
               }
             />
+
+            {/* Catch-all: redirect unknown routes to login */}
+            <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </main>
       </div>

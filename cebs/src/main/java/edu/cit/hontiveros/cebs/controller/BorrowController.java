@@ -28,6 +28,11 @@ public class BorrowController {
         return ResponseEntity.ok(ResponseDTO.ok(borrowService.getMyRequests(userId)));
     }
 
+    @GetMapping
+    public ResponseEntity<ResponseDTO<List<BorrowRequest>>> getAllRequests() {
+        return ResponseEntity.ok(ResponseDTO.ok(borrowService.getAllRequests()));
+    }
+
     @PutMapping("/{id}/approve")
     public ResponseEntity<ResponseDTO<BorrowRequest>> approve(@PathVariable Long id) {
         return ResponseEntity.ok(ResponseDTO.ok(borrowService.approve(id)));

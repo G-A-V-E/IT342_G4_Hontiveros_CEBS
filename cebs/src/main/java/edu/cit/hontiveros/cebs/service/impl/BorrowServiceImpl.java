@@ -62,7 +62,6 @@ public class BorrowServiceImpl implements BorrowService {
         return borrowRepo.save(req);
     }
 
-    // ✅ FIX: Changed UUID → Long (matches User ID type)
     @Override
     public List<BorrowRequest> getMyRequests(UUID userId) {
         return borrowRepo.findByUserId(userId);

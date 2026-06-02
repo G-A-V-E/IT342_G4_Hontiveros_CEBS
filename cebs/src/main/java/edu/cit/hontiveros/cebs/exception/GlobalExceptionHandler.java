@@ -1,10 +1,14 @@
 package edu.cit.hontiveros.cebs.exception;
 
 import edu.cit.hontiveros.cebs.dto.ResponseDTO;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,6 +19,10 @@ import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Global exception handler for all REST API endpoints.
+ * Provides consistent error response format across the application.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -64,9 +72,46 @@ public class GlobalExceptionHandler {
                 .body(ResponseDTO.error("Validation failed", errors));
     }
 
+    /**
+     * Handle JWT token expiration exceptions
+     */
+    @ExceptionHandler(ExpiredJwtException.class)
+    public ResponseEntity<ResponseDTO<?>> handleExpiredJwtToken(ExpiredJwtException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ResponseDTO.error("Token has expired. Please login again."));
+    }
+
+    /**
+     * Handle JWT validation exceptions (invalid signature, malformed token, etc.)
+     */
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<ResponseDTO<?>> handleJwtException(JwtException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ResponseDTO.error("Invalid token. Please login again."));
+    }
+
+    /**
+     * Handle authentication exceptions (bad credentials, etc.)
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ResponseDTO<?>> handleAuthenticationException(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ResponseDTO.error("Authentication failed. Please check your credentials."));
+    }
+
+    /**
+     * Handle bad credentials exception specifically
+     */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ResponseDTO<?>> handleBadCredentialsException(BadCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ResponseDTO.error("Invalid email or password."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ResponseDTO<?>> handleGenericError(Exception ex) {
+        // Log the exception for debugging but don't expose details to client
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ResponseDTO.error("An unexpected error occurred"));
+                .body(ResponseDTO.error("An unexpected error occurred. Please try again later."));
     }
 }

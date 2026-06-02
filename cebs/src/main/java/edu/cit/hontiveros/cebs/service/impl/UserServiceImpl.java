@@ -106,9 +106,12 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * Validates that the password is not null and meets minimum requirements
+     * Validates that the password is not null and meets minimum requirements:
+     * - At least 8 characters long
+     * - Contains at least one letter
+     * - Contains at least one number
      * @param password the password to validate
-     * @throws BadRequestException if password is null, empty, or too short
+     * @throws BadRequestException if password is null, empty, or doesn't meet requirements
      */
     private void validatePassword(String password) {
         if (Objects.isNull(password)) {
@@ -120,8 +123,20 @@ public class UserServiceImpl implements UserService {
             throw new BadRequestException("Password cannot be empty");
         }
         
-        if (trimmedPassword.length() < 6) {
-            throw new BadRequestException("Password must be at least 6 characters long");
+        if (trimmedPassword.length() < 8) {
+            throw new BadRequestException("Password must be at least 8 characters long");
+        }
+        
+        // Check for at least one letter
+        boolean hasLetter = trimmedPassword.matches(".*[A-Za-z].*");
+        if (!hasLetter) {
+            throw new BadRequestException("Password must contain at least one letter");
+        }
+        
+        // Check for at least one number
+        boolean hasNumber = trimmedPassword.matches(".*\\d.*");
+        if (!hasNumber) {
+            throw new BadRequestException("Password must contain at least one number");
         }
     }
 }
