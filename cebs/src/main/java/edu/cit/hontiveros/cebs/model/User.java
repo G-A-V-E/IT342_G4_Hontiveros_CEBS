@@ -36,4 +36,7 @@ public class User {
 
     @Column(nullable = false)
     private String role = "user";
+
+    @Column(nullable = false)
+    private boolean emailVerified = false;
 }

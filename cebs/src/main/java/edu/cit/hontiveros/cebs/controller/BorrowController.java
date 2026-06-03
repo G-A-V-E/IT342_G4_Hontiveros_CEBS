@@ -47,4 +47,10 @@ public class BorrowController {
     public ResponseEntity<ResponseDTO<BorrowRequest>> returnItem(@PathVariable Long id) {
         return ResponseEntity.ok(ResponseDTO.ok(borrowService.returnItem(id)));
     }
+
+    @PostMapping("/{id}/reminder")
+    public ResponseEntity<ResponseDTO<String>> sendReminder(@PathVariable Long id) {
+        borrowService.sendReminder(id);
+        return ResponseEntity.ok(ResponseDTO.ok("Reminder email sent successfully"));
+    }
 }

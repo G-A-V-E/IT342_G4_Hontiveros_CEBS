@@ -10,7 +10,9 @@ import edu.cit.hontiveros.cebs.repository.BorrowRequestRepository;
 import edu.cit.hontiveros.cebs.repository.EquipmentRepository;
 import edu.cit.hontiveros.cebs.repository.UserRepository;
 import edu.cit.hontiveros.cebs.service.BorrowService;
+import edu.cit.hontiveros.cebs.service.EmailService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
@@ -19,11 +21,13 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BorrowServiceImpl implements BorrowService {
 
     private final BorrowRequestRepository borrowRepo;
     private final UserRepository userRepo;
     private final EquipmentRepository equipmentRepo;
+    private final EmailService emailService;
 
     @Override
     @Transactional
@@ -92,7 +96,16 @@ public class BorrowServiceImpl implements BorrowService {
         equipmentRepo.save(eq);
 
         req.setStatus("approved");
-        return borrowRepo.save(req);
+        BorrowRequest savedRequest = borrowRepo.save(req);
+
+        // Send approval notification email
+        try {
+            emailService.sendApprovalNotification(savedRequest);
+        } catch (Exception e) {
+            log.warn("Failed to send approval notification email for request #{}", requestId);
+        }
+
+        return savedRequest;
     }
 
     @Override
@@ -106,7 +119,16 @@ public class BorrowServiceImpl implements BorrowService {
         }
 
         req.setStatus("rejected");
-        return borrowRepo.save(req);
+        BorrowRequest savedRequest = borrowRepo.save(req);
+
+        // Send rejection notification email
+        try {
+            emailService.sendRejectionNotification(savedRequest);
+        } catch (Exception e) {
+            log.warn("Failed to send rejection notification email for request #{}", requestId);
+        }
+
+        return savedRequest;
     }
 
     @Override
@@ -125,6 +147,28 @@ public class BorrowServiceImpl implements BorrowService {
         equipmentRepo.save(eq);
 
         req.setStatus("returned");
-        return borrowRepo.save(req);
+        BorrowRequest savedRequest = borrowRepo.save(req);
+
+        // Send return confirmation email
+        try {
+            emailService.sendReturnConfirmation(savedRequest);
+        } catch (Exception e) {
+            log.warn("Failed to send return confirmation email for request #{}", requestId);
+        }
+
+        return savedRequest;
+    }
+
+    @Override
+    public void sendReminder(Long requestId) {
+        BorrowRequest req = borrowRepo.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Borrow request not found"));
+
+        if (!"approved".equals(req.getStatus())) {
+            throw new BadRequestException("Only approved requests can have reminders sent");
+        }
+
+        // Send borrow reminder email
+        emailService.sendBorrowReminder(req);
     }
 }

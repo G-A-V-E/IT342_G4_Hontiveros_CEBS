@@ -33,8 +33,15 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (data) => {
     try {
-      await registerUser(data);
-      toast.success('Registered successfully! Please login.');
+      const response = await registerUser(data);
+      // Store user data including verification status
+      const userData = {
+        accessToken: response.data.data.accessToken,
+        ...response.data.data.user
+      };
+      setUser(userData);
+      localStorage.setItem('user', JSON.stringify(userData));
+      toast.success('Registered successfully! Please verify your email.');
       return true;
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed');

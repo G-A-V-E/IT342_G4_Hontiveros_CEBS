@@ -12,4 +12,6 @@ public interface UserService {
     AuthResponse login(AuthRequest request);
     List<User> getAllUsers();
     User updateRole(UUID userId, String role);
+    User verifyEmail(String token);
+    void resendVerificationEmail(String email);
 }

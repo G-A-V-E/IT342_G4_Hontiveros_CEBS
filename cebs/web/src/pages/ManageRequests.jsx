@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
-import { approveRequest, getAllRequests, rejectRequest } from '../services/api';
+import { approveRequest, getAllRequests, rejectRequest, sendReminder } from '../services/api';
 import Loader from '../components/Loader';
 
 const ManageRequests = () => {
@@ -48,6 +48,15 @@ const ManageRequests = () => {
       fetchRequests();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Unable to reject request');
+    }
+  };
+
+  const handleSendReminder = async (id, equipmentName) => {
+    try {
+      await sendReminder(id);
+      toast.success(`Reminder email sent to user for "${equipmentName}"`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send reminder email');
     }
   };
 
@@ -133,6 +142,14 @@ const ManageRequests = () => {
                             Reject
                           </button>
                         </div>
+                      ) : req.status === 'approved' ? (
+                        <button
+                          className="btn btn-sm btn-outline-secondary"
+                          type="button"
+                          onClick={() => handleSendReminder(req.id, req.equipment?.name)}
+                        >
+                          Send reminder
+                        </button>
                       ) : (
                         <span className="text-muted">No action</span>
                       )}

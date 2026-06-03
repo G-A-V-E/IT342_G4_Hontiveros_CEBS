@@ -18,5 +18,6 @@ public class AuthResponse {
         private String firstName;
         private String lastName;
         private String role;
+        private boolean emailVerified;
     }
 }

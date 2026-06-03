@@ -39,6 +39,8 @@ api.interceptors.request.use(
 // --- User/Auth Endpoints ---
 export const login = (credentials) => api.post('/auth/login', credentials);
 export const register = (userData) => api.post('/auth/register', userData);
+export const verifyEmail = (token) => api.get(`/auth/verify-email?token=${token}`);
+export const resendVerification = (email) => api.post('/auth/resend-verification', { email });
 export const getAllUsers = () => api.get('/admin/users');
 export const updateUserRole = (userId, role) => api.put(`/admin/users/${userId}/role`, null, { params: { role } });
 
@@ -56,6 +58,7 @@ export const getAllRequests = () => api.get('/borrow'); // For admin
 export const approveRequest = (requestId) => api.put(`/borrow/${requestId}/approve`);
 export const rejectRequest = (requestId) => api.put(`/borrow/${requestId}/reject`);
 export const returnItem = (requestId) => api.put(`/borrow/${requestId}/return`);
+export const sendReminder = (requestId) => api.post(`/borrow/${requestId}/reminder`);
 
 // Add other API functions as needed
 

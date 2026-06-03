@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
-import { getMyRequests, returnItem } from '../services/api';
+import { getMyRequests, returnItem, sendReminder } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Loader from '../components/Loader';
 
@@ -42,6 +42,15 @@ const MyRequests = () => {
       fetchRequests();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Unable to mark item as returned');
+    }
+  };
+
+  const handleSendReminder = async (id, equipmentName) => {
+    try {
+      await sendReminder(id);
+      toast.success(`Reminder email sent for "${equipmentName}"`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send reminder email');
     }
   };
 
@@ -104,13 +113,20 @@ const MyRequests = () => {
                       <span className={`badge bg-${statusTone}`}>{req.status}</span>
                     </td>
                     <td>
-                      {req.status === 'approved' ? (
-                        <button className="btn btn-primary btn-sm" onClick={() => handleReturn(req.id)} type="button">
-                          Return item
-                        </button>
-                      ) : (
-                        <span className="text-muted">No action</span>
-                      )}
+                      <div className="d-flex gap-2">
+                        {req.status === 'approved' ? (
+                          <>
+                            <button className="btn btn-primary btn-sm" onClick={() => handleReturn(req.id)} type="button">
+                              Return item
+                            </button>
+                            <button className="btn btn-outline-secondary btn-sm" onClick={() => handleSendReminder(req.id, req.equipment?.name)} type="button">
+                              Send reminder
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-muted">No action</span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
